@@ -1,6 +1,13 @@
 import { Page } from '@playwright/test'
 import { generateMFACode } from '../utils/otpGenerator'
 
+/** How long to check whether the "Approve this device" screen showed up at all. */
+const APPROVAL_PROMPT_TIMEOUT = 15000
+
+/** True only for the dashboard itself or a page under it, not /checkout etc. */
+const isDashboardPath = (pathname: string) =>
+  pathname === '/c' || pathname.startsWith('/c/')
+
 export async function login(page: Page, username: string, password: string) {
   await page.getByRole('link', { name: 'Log in' }).click()
   await page.getByRole('textbox', { name: 'Email or username' }).fill(username)
@@ -44,7 +51,7 @@ async function deviceApprovalFlow(page: Page, timeout: number) {
   try {
     await approveDeviceHeading.waitFor({
       state: 'visible',
-      timeout: 10000,
+      timeout: APPROVAL_PROMPT_TIMEOUT,
     })
   } catch {
     // device approval not required, continue
@@ -86,10 +93,12 @@ export async function loginValidationFlow(
     approvalTimeout = 120000,
   }: LoginValidationOptions = {}
 ) {
-  // Passkey takes priority, when it is used the site never asks for a 2FA code
-  if (passkeyEnabled) {
-    await clickIfVisible(page, 'Use passkey')
-  } else if (mfaSecret) {
+  // Passkey takes priority
+  // If its prompt never renders, fall back to MFA
+  const usedPasskey =
+    passkeyEnabled && (await clickIfVisible(page, 'Use passkey'))
+
+  if (!usedPasskey && mfaSecret) {
     await mfaCodeFlow(page, mfaSecret)
   }
 
@@ -98,7 +107,7 @@ export async function loginValidationFlow(
 
   // Only redirect if the web changes url but doesn't redirect by itself
   try {
-    await page.waitForURL((url) => url.pathname.startsWith('/c'), {
+    await page.waitForURL((url) => isDashboardPath(url.pathname), {
       timeout: 15000,
     })
   } catch {

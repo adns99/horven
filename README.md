@@ -51,16 +51,27 @@ You can add the MFA_SECRET by viewing the setup key in the configuration:
 npm test              # uses TEST_ENV from .env (defaults to staging)
 npm run test:staging
 npm run test:dev
+npm run test:linux    # Linux user-agent emulation, see below
 ```
 
-Tests run headless by default. Useful variants:
+Tests run headless by default. Useful variants — note the `--`, which forwards the
+argument through npm to Playwright:
 
 ```bash
-npx playwright test tests/login.spec.ts   # a single spec
-npx playwright test --headed              # watch it run
-npx playwright test --debug               # step through with the Inspector
-npx playwright show-report                # open the last HTML report
+npm test -- tests/login.spec.ts   # a single spec
+npm run test:linux -- tests/login.spec.ts # Emulates to run login spec vs Linux
+npm test -- --headed              # watch it run
+npm test -- --debug               # step through with the Inspector
+npx playwright show-report        # open the last HTML report
 ```
+
+Prefer the npm scripts over a bare `npx playwright test`: the scripts pin
+`--project`, while an unpinned run executes **both** the `chromium` and
+`chromium-linux` projects in parallel against the same account.
+
+`test:linux` runs the `chromium-linux` project, which emulates Linux at the HTTP
+level only (user agent plus `Sec-CH-UA-Platform`). The browser still runs on the
+host OS, so `navigator.platform` continues to report it.
 
 ## Layout
 
