@@ -1,6 +1,13 @@
 import { defineConfig, devices } from '@playwright/test'
 import { env } from './utils/env'
 
+/* devices['Desktop Chrome'] ships a fixed Windows user agent. Swapping only the
+   platform token keeps the Chromium version in sync on Playwright upgrades. */
+const linuxUserAgent = devices['Desktop Chrome'].userAgent!.replace(
+  /\([^)]*\)/,
+  '(X11; Linux x86_64)'
+)
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -32,6 +39,20 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
+    },
+
+    /* Emulates Chromium on Linux at the HTTP level only. The browser still runs on
+       the host OS, so navigator.platform and navigator.userAgentData keep reporting
+       it. Run with: npm run test:linux */
+    {
+      name: 'chromium-linux',
+      use: {
+        ...devices['Desktop Chrome'],
+        userAgent: linuxUserAgent,
+        extraHTTPHeaders: {
+          'Sec-CH-UA-Platform': '"Linux"',
+        },
+      },
     },
 
     // {

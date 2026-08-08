@@ -119,12 +119,24 @@ create or upload any files until the design is approved.
 
 Prompts used to produce or maintain the Playwright automation framework.
 
-> _No prompts recorded yet. Add them here as they are used._
+### 1. Test Linux Behaviour
+
+| Field | Detail |
+|---|---|
+| **Task** | Add Chromium on Linux support to the test run configuration |
+| **Output artifact** | `playwright.config.ts` |
+
+```text
+Test Linux behaviour
+
+* Add support to run vs a Chromium in Linux
+* The level of Linux should be at chromium-linux project
+```
 
 <!--
 Suggested format for each entry:
 
-### 1. <Short prompt name>
+### N. <Short prompt name>
 
 | Field | Detail |
 |---|---|
