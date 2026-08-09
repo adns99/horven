@@ -5,7 +5,7 @@ import { generateMFACode } from '../utils/otpGenerator'
 const APPROVAL_PROMPT_TIMEOUT = 15000
 
 /** True only for the dashboard itself or a page under it, not /checkout etc. */
-const isDashboardPath = (pathname: string) =>
+export const isDashboardPath = (pathname: string) =>
   pathname === '/c' || pathname.startsWith('/c/')
 
 export async function login(page: Page, username: string, password: string) {

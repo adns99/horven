@@ -25,8 +25,8 @@ jobs:
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps
       - name: Run Playwright tests
-        # Via npm so the project stays pinned: a bare `playwright test` would run
-        # both chromium and chromium-linux against the same account in parallel.
+        # Via npm so the project stays pinned: a bare `playwright test` would also
+        # run auth-flow, logging in twice on the same account in parallel.
         run: npm test
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}

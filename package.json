@@ -7,7 +7,7 @@
     "test:dev": "TEST_ENV=dev playwright test --project=chromium",
     "test:staging": "TEST_ENV=staging playwright test --project=chromium",
     "test": "playwright test --project=chromium",
-    "test:linux": "playwright test --project=chromium-linux",
+    "test:login": "playwright test --project=auth-flow",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
