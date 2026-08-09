@@ -20,10 +20,19 @@ function requireEnvironmentVariable(name: string): string {
   return value
 }
 
+/* The login credentials are getters so they are only demanded when a real
+   login happens. A run that reuses a saved session needs none of them, which
+   is what lets CI run without ever holding them. */
 export const env = {
   baseURL: requireEnvironmentVariable('BASE_URL'),
-  username: requireEnvironmentVariable('USERNAME'),
-  password: requireEnvironmentVariable('PASSWORD'),
   portfolioBalance: requireEnvironmentVariable('PORTFOLIO_BALANCE'),
-  mfaSecret: requireEnvironmentVariable('MFA_SECRET'),
+  get username() {
+    return requireEnvironmentVariable('USERNAME')
+  },
+  get password() {
+    return requireEnvironmentVariable('PASSWORD')
+  },
+  get mfaSecret() {
+    return requireEnvironmentVariable('MFA_SECRET')
+  },
 }

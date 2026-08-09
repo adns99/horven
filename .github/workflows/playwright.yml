@@ -15,6 +15,15 @@ jobs:
   test:
     timeout-minutes: 60
     runs-on: ubuntu-latest
+    # Dispatch inputs are shown in the run summary and served by the API, so
+    # nothing sensitive travels through them. Everything below is a secret.
+    env:
+      TEST_ENV: ${{ inputs.environment }}
+      # utils/env.ts resolves ${TEST_ENV}_${NAME} first, so the names match .env.
+      STAGING_BASE_URL: ${{ secrets.STAGING_BASE_URL }}
+      DEV_BASE_URL: ${{ secrets.DEV_BASE_URL }}
+      # Secret rather than a variable: it is the account's value.
+      PORTFOLIO_BALANCE: ${{ secrets.PORTFOLIO_BALANCE }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v7
@@ -24,13 +33,29 @@ jobs:
         run: npm ci
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps
+      # A runner is a new device every time, so it would be sent to device
+      # approval and wait for an email nobody can click. It reuses a session
+      # minted locally instead — see `npm run ci:dispatch`.
+      - name: Restore the saved session
+        env:
+          AUTH_STATE: ${{ secrets.PLAYWRIGHT_AUTH_STATE }}
+          AUTH_META: ${{ secrets.PLAYWRIGHT_AUTH_META }}
+        run: |
+          if [ -z "$AUTH_STATE" ] || [ -z "$AUTH_META" ]; then
+            echo "::error::No session supplied. Run 'npm run ci:dispatch' locally."
+            exit 1
+          fi
+          mkdir -p playwright/.auth
+          printf '%s' "$AUTH_STATE" > playwright/.auth/user.json
+          printf '%s' "$AUTH_META" > playwright/.auth/session-meta.json
       - name: Run Playwright tests
         # Via npm so the project stays pinned: a bare `playwright test` would also
-        # run auth-flow, logging in twice on the same account in parallel.
+        # run auth-flow, which needs credentials CI deliberately does not have.
         run: npm test
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
           path: playwright-report/
-          retention-days: 30
+          # Traces are captured on retry and carry the session cookies with them.
+          retention-days: 7

@@ -8,6 +8,7 @@
     "test:staging": "TEST_ENV=staging playwright test --project=chromium",
     "test": "playwright test --project=chromium",
     "test:login": "playwright test --project=auth-flow",
+    "ci:dispatch": "bash scripts/dispatch-ci.sh",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
