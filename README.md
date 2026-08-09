@@ -102,13 +102,46 @@ clicking a link in an email, and waits up to 120s for it. Delete
 reuses the saved session and never triggers the setup. That also means **it is
 not part of `npm test`** — run it with `npm run test:login`.
 
+## CI
+
+CI runs only when you dispatch it, and **never holds the account credentials** —
+no password and no TOTP seed are stored in GitHub. A runner is a new device every
+time, so it would be stopped at device approval it cannot answer. It reuses a
+session you minted locally instead:
+
+```bash
+npm run ci:dispatch            # staging
+npm run ci:dispatch dev
+```
+
+The script logs in locally if needed, uploads the saved session as a masked
+secret, dispatches the workflow, waits for it, then deletes the secret again —
+including if the run fails.
+
+One-time setup, as repository secrets: `STAGING_BASE_URL`, `DEV_BASE_URL` and
+`PORTFOLIO_BALANCE`. The balance is a secret rather than a variable because it is
+the account's value. The workflow's `production` option has no `PRODUCTION_*`
+variables defined yet.
+
+Two things to be aware of:
+
+- While it exists, the session secret is live access to the account. It is
+  time-limited (at most `SESSION_TIMEOUT_HOURS`) and deleted after the run, but
+  treat a dispatch as handing out a key.
+- The uploaded report can contain traces, and traces carry the session cookies.
+  Retention is 7 days; don't share the artifact.
+
+Running the suite against a funded account is the real risk here. A dedicated
+zero-balance test account would remove most of it.
+
 ## Layout
 
-| Path     | Contents                                                              |
-| -------- | --------------------------------------------------------------------- |
-| `tests/` | Specs — `login.spec.ts`, `portfolio.spec.ts`, `auth.setup.ts`         |
-| `pages/` | Page objects and reusable flows                                       |
-| `utils/` | `env.ts` (config), `otpGenerator.ts` (TOTP), `authState.ts` (session) |
+| Path       | Contents                                                              |
+| ---------- | --------------------------------------------------------------------- |
+| `tests/`   | Specs — `login.spec.ts`, `portfolio.spec.ts`, `auth.setup.ts`         |
+| `pages/`   | Page objects and reusable flows                                       |
+| `utils/`   | `env.ts` (config), `otpGenerator.ts` (TOTP), `authState.ts` (session) |
+| `scripts/` | `dispatch-ci.sh` (the CI dispatch flow above)                         |
 
 ## Formatting
 

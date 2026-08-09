@@ -82,6 +82,15 @@ setup('authenticate', async ({ page, browser }) => {
     return
   }
 
+  /* Logging in here would stop at the device-approval email, which no runner
+     can answer, and sit there for the full approval timeout before failing. */
+  if (process.env.CI) {
+    throw new Error(
+      'No usable session, and CI cannot answer device approval. ' +
+        'Run `npm run ci:dispatch` locally to supply a fresh one.'
+    )
+  }
+
   console.log('No usable session found, logging in')
   await page.goto('/')
   await loginPage.login(page, env.username, env.password)
