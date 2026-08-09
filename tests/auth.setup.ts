@@ -1,13 +1,13 @@
 import {
   test as setup,
   expect,
+  devices,
   errors,
   Browser,
   BrowserContext,
 } from '@playwright/test'
 import * as loginPage from '../pages/login.page'
 import { env } from '../utils/env'
-import { BROWSER_PROFILE } from '../utils/browserProfile'
 import {
   AUTH_STATE_FILE,
   hasValidSession,
@@ -31,11 +31,12 @@ async function sessionWorks(browser: Browser) {
 
   try {
     /* Contexts made from the browser fixture get none of the project's `use`
-       options, so baseURL has to be spelled out for the relative goto below.
+       options, so the profile and baseURL are spelled out here to match the
+       chromium project, and for the relative goto below.
        Inside the try because a malformed state file throws here, and that has
        to fall back to a fresh login rather than fail the run. */
     context = await browser.newContext({
-      ...BROWSER_PROFILE,
+      ...devices['Desktop Chrome'],
       baseURL: env.baseURL,
       storageState: AUTH_STATE_FILE,
     })
