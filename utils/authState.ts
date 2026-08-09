@@ -32,6 +32,16 @@ interface SessionMeta {
   baseURL: string
 }
 
+/** Only the parts of Playwright's storage state this file reasons about. */
+interface StorageState {
+  cookies?: { expires?: number }[]
+  origins?: { localStorage?: unknown[] }[]
+}
+
+/** Anything read off disk may be the wrong shape, whatever its type says. */
+const asArray = <T>(value: T[] | undefined): T[] =>
+  Array.isArray(value) ? value : []
+
 /** Optional override, so accounts with a non-default timeout still work. */
 function sessionTimeoutHours(): number {
   const configured = optionalEnvironmentVariable('SESSION_TIMEOUT_HOURS')
@@ -57,19 +67,6 @@ function readJsonFile<T>(file: string): T | undefined {
   }
 }
 
-/** example.com from www.example.com, or from a leading-dot cookie domain. */
-const registrableDomain = (host: string) =>
-  host.replace(/^\./, '').split('.').slice(-2).join('.')
-
-/* The session cookies live on a sibling subdomain of baseURL, not under it, so
-   this compares the shared parent domain rather than the host itself. */
-function matchesBaseUrl(domain: string): boolean {
-  return (
-    registrableDomain(domain) ===
-    registrableDomain(new URL(env.baseURL).hostname)
-  )
-}
-
 /** Called after a real login only, never after reusing a saved session. */
 export function recordLogin() {
   const meta: SessionMeta = { loginAt: Date.now(), baseURL: env.baseURL }
@@ -90,21 +87,16 @@ export function hasValidSession(): boolean {
     return false
   }
 
-  const state = readJsonFile<{
-    cookies?: { domain: string; expires: number }[]
-    origins?: { localStorage?: unknown[] }[]
-  }>(AUTH_STATE_FILE)
-  if (!state) {
-    return false
-  }
-
-  const cookies = (state.cookies ?? []).filter((cookie) =>
-    matchesBaseUrl(cookie.domain)
-  )
-  const hasLocalStorage = (state.origins ?? []).some(
-    (origin) => origin.localStorage?.length
-  )
-  if (!cookies.length && !hasLocalStorage) {
+  /* Hand-edited or truncated files reach this point as valid JSON of the wrong
+     shape, so the arrays are checked rather than assumed. Which app the state
+     belongs to is already settled by the baseURL above. */
+  const state = readJsonFile<StorageState>(AUTH_STATE_FILE)
+  const cookies = asArray(state?.cookies)
+  const origins = asArray(state?.origins)
+  if (
+    !cookies.length &&
+    !origins.some((origin) => origin?.localStorage?.length)
+  ) {
     return false
   }
 
@@ -116,8 +108,8 @@ export function hasValidSession(): boolean {
      deadline to the timeout below. Take the latest, since a false positive
      only costs the probe while a false negative costs a full login. */
   const cookieExpiries = cookies
-    .filter((cookie) => cookie.expires > 0)
-    .map((cookie) => cookie.expires * 1000)
+    .filter((cookie) => Number(cookie?.expires) > 0)
+    .map((cookie) => Number(cookie.expires) * 1000)
   if (cookieExpiries.length) {
     deadlines.push(Math.max(...cookieExpiries))
   }

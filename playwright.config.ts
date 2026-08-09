@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 import { env } from './utils/env'
 import { AUTH_STATE_FILE } from './utils/authState'
+import { BROWSER_PROFILE } from './utils/browserProfile'
 
 /* login.spec.ts tests the login flow itself, so it runs in its own project:
    no saved session to reuse and no setup dependency that would log in first. */
@@ -39,21 +40,21 @@ export default defineConfig({
     {
       name: 'setup',
       testMatch: /auth\.setup\.ts/,
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...BROWSER_PROFILE },
     },
 
     {
       name: 'chromium',
       testIgnore: loginSpec,
       dependencies: ['setup'],
-      use: { ...devices['Desktop Chrome'], storageState: AUTH_STATE_FILE },
+      use: { ...BROWSER_PROFILE, storageState: AUTH_STATE_FILE },
     },
 
     /* Run with: npm run test:login */
     {
       name: 'auth-flow',
       testMatch: loginSpec,
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...BROWSER_PROFILE },
     },
 
     // {
