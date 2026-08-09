@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 import { env } from './utils/env'
+import { AUTH_STATE_FILE } from './utils/authState'
 
 /* devices['Desktop Chrome'] ships a fixed Windows user agent. Swapping only the
    platform token keeps the Chromium version in sync on Playwright upgrades. */
@@ -7,6 +8,21 @@ const linuxUserAgent = devices['Desktop Chrome'].userAgent!.replace(
   /\([^)]*\)/,
   '(X11; Linux x86_64)'
 )
+
+/* Emulates Chromium on Linux at the HTTP level only. The browser still runs on
+   the host OS, so navigator.platform and navigator.userAgentData keep reporting
+   it. Run with: npm run test:linux */
+const linuxOptions = {
+  ...devices['Desktop Chrome'],
+  userAgent: linuxUserAgent,
+  extraHTTPHeaders: {
+    'Sec-CH-UA-Platform': '"Linux"',
+  },
+}
+
+/* login.spec.ts tests the login flow itself, so it runs in its own project:
+   no saved session to reuse and no setup dependency that would log in first. */
+const loginSpec = /login\.spec\.ts/
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -36,23 +52,33 @@ export default defineConfig({
 
   /* Configure projects for major browsers */
   projects: [
+    /* Logs in once and saves the session for the projects below. Skips the
+       login when the saved one still works. */
     {
-      name: 'chromium',
+      name: 'setup',
+      testMatch: /auth\.setup\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
 
-    /* Emulates Chromium on Linux at the HTTP level only. The browser still runs on
-       the host OS, so navigator.platform and navigator.userAgentData keep reporting
-       it. Run with: npm run test:linux */
+    {
+      name: 'chromium',
+      testIgnore: loginSpec,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'], storageState: AUTH_STATE_FILE },
+    },
+
     {
       name: 'chromium-linux',
-      use: {
-        ...devices['Desktop Chrome'],
-        userAgent: linuxUserAgent,
-        extraHTTPHeaders: {
-          'Sec-CH-UA-Platform': '"Linux"',
-        },
-      },
+      testIgnore: loginSpec,
+      dependencies: ['setup'],
+      use: { ...linuxOptions, storageState: AUTH_STATE_FILE },
+    },
+
+    /* Run with: npm run test:login */
+    {
+      name: 'auth-flow',
+      testMatch: loginSpec,
+      use: { ...devices['Desktop Chrome'] },
     },
 
     // {

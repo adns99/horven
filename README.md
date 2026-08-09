@@ -36,6 +36,9 @@ cp .env.example .env
 Variables without a prefix (`MFA_SECRET`, `PORTFOLIO_BALANCE`) are shared by both.
 `MFA_SECRET` is the TOTP secret used to generate 2FA codes.
 
+`SESSION_TIMEOUT_HOURS` is optional and defaults to 8, matching the app's default
+session timeout. Set it if the account uses a different timeout in profile settings.
+
 `.env` is gitignored — don't commit real credentials.
 
 ### IMPORTANT!
@@ -52,34 +55,52 @@ npm test              # uses TEST_ENV from .env (defaults to staging)
 npm run test:staging
 npm run test:dev
 npm run test:linux    # Linux user-agent emulation, see below
+npm run test:login    # the login flow itself, see below
 ```
 
 Tests run headless by default. Useful variants — note the `--`, which forwards the
 argument through npm to Playwright:
 
 ```bash
-npm test -- tests/login.spec.ts   # a single spec
-npm run test:linux -- tests/login.spec.ts # Emulates to run login spec vs Linux
-npm test -- --headed              # watch it run
-npm test -- --debug               # step through with the Inspector
-npx playwright show-report        # open the last HTML report
+npm test -- tests/portfolio.spec.ts   # a single spec
+npm run test:linux -- tests/portfolio.spec.ts # the same spec against Linux
+npm test -- --headed                  # watch it run
+npm test -- --debug                   # step through with the Inspector
+npx playwright show-report            # open the last HTML report
 ```
 
 Prefer the npm scripts over a bare `npx playwright test`: the scripts pin
-`--project`, while an unpinned run executes **both** the `chromium` and
-`chromium-linux` projects in parallel against the same account.
+`--project`, while an unpinned run executes **every** project against the same
+account in parallel — including two real logins, one from `setup` and one from
+`auth-flow`, which can race on the same TOTP code.
 
 `test:linux` runs the `chromium-linux` project, which emulates Linux at the HTTP
 level only (user agent plus `Sec-CH-UA-Platform`). The browser still runs on the
 host OS, so `navigator.platform` continues to report it.
 
+## Session reuse
+
+`npm test` and `npm run test:linux` run a `setup` project first. It logs in once,
+saves the session to `playwright/.auth/user.json` (gitignored), and every later
+run reuses it — no login, no 2FA, no device approval. It logs in again only when
+the saved session is missing, past `SESSION_TIMEOUT_HOURS`, or no longer accepted
+by the app, which it checks by loading the dashboard before trusting it.
+
+The first run after that — and any re-login — may ask you to approve the device
+by clicking a link in an email, and waits up to 120s for it. Delete
+`playwright/.auth/` to force a fresh login.
+
+`npm run test:login` runs `login.spec.ts` in the separate `auth-flow` project. It
+tests the login flow itself, so it always logs in for real, never reuses the saved
+session, and does not run the setup first. It is not included in `npm test`.
+
 ## Layout
 
-| Path     | Contents                                          |
-| -------- | ------------------------------------------------- |
-| `tests/` | Specs — `login.spec.ts`, `portfolio.spec.ts`      |
-| `pages/` | Page objects and reusable flows                   |
-| `utils/` | `env.ts` (config), `otpGenerator.ts` (TOTP codes) |
+| Path     | Contents                                                              |
+| -------- | --------------------------------------------------------------------- |
+| `tests/` | Specs — `login.spec.ts`, `portfolio.spec.ts`, `auth.setup.ts`         |
+| `pages/` | Page objects and reusable flows                                       |
+| `utils/` | `env.ts` (config), `otpGenerator.ts` (TOTP), `authState.ts` (session) |
 
 ## Formatting
 
