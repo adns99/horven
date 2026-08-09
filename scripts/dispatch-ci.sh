@@ -18,10 +18,13 @@ META_FILE="playwright/.auth/session-meta.json"
 STATE_SECRET="PLAYWRIGHT_AUTH_STATE"
 META_SECRET="PLAYWRIGHT_AUTH_META"
 
+COOKIES_ONLY="$(mktemp)"
+
 cleanup() {
   echo "==> Removing the session secrets"
   gh secret delete "$STATE_SECRET" >/dev/null 2>&1 || true
   gh secret delete "$META_SECRET" >/dev/null 2>&1 || true
+  rm -f "$COOKIES_ONLY"
 }
 trap cleanup EXIT
 
@@ -34,8 +37,17 @@ if [ ! -f "$STATE_FILE" ] || [ ! -f "$META_FILE" ]; then
   exit 1
 fi
 
+# Cookies are what authenticate; the localStorage the app caches alongside them
+# is ~250KB, which is both over GitHub's 48KB secret limit and more of the
+# account's data than needs to leave this machine.
 echo "==> Uploading the session"
-gh secret set "$STATE_SECRET" < "$STATE_FILE"
+node -e '
+  const fs = require("fs")
+  const state = JSON.parse(fs.readFileSync(process.argv[1], "utf8"))
+  fs.writeFileSync(process.argv[2], JSON.stringify({ cookies: state.cookies, origins: [] }))
+' "$STATE_FILE" "$COOKIES_ONLY"
+
+gh secret set "$STATE_SECRET" < "$COOKIES_ONLY"
 gh secret set "$META_SECRET" < "$META_FILE"
 
 echo "==> Dispatching for $ENVIRONMENT"
