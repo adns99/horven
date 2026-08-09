@@ -16,7 +16,8 @@ npm install
 npx playwright install --with-deps chromium
 ```
 
-`--with-deps chromium` required in order to properly run for Linux
+`--with-deps` installs the OS packages Chromium needs, which matters on Linux and
+in CI.
 
 ## Configure
 
@@ -51,48 +52,55 @@ You can add the MFA_SECRET by viewing the setup key in the configuration:
 ## Run
 
 ```bash
-npm test              # uses TEST_ENV from .env (defaults to staging)
-npm run test:staging
-npm run test:dev
-npm run test:linux    # Linux user-agent emulation, see below
-npm run test:login    # the login flow itself, see below
+npm test              # the everyday run, uses TEST_ENV from .env
+npm run test:staging  # same, forcing TEST_ENV=staging
+npm run test:dev      # same, forcing TEST_ENV=dev
+npm run test:login    # the login flow test on its own, see below
 ```
+
+`npm test` is unattended: it reuses a saved session, so it does not log in, and
+takes about 15 seconds. `npm run test:login` deliberately logs in for real and
+needs you at the keyboard for the device-approval email.
 
 Tests run headless by default. Useful variants — note the `--`, which forwards the
 argument through npm to Playwright:
 
 ```bash
 npm test -- tests/portfolio.spec.ts   # a single spec
-npm run test:linux -- tests/portfolio.spec.ts # the same spec against Linux
 npm test -- --headed                  # watch it run
 npm test -- --debug                   # step through with the Inspector
 npx playwright show-report            # open the last HTML report
 ```
 
 Prefer the npm scripts over a bare `npx playwright test`: the scripts pin
-`--project`, while an unpinned run executes **every** project against the same
-account in parallel — including two real logins, one from `setup` and one from
-`auth-flow`, which can race on the same TOTP code.
-
-`test:linux` runs the `chromium-linux` project, which emulates Linux at the HTTP
-level only (user agent plus `Sec-CH-UA-Platform`). The browser still runs on the
-host OS, so `navigator.platform` continues to report it.
+`--project`, while an unpinned run also executes `auth-flow`, so two real logins
+race on the same account and the same 2FA code.
 
 ## Session reuse
 
-`npm test` and `npm run test:linux` run a `setup` project first. It logs in once,
-saves the session to `playwright/.auth/user.json` (gitignored), and every later
-run reuses it — no login, no 2FA, no device approval. It logs in again only when
-the saved session is missing, past `SESSION_TIMEOUT_HOURS`, or no longer accepted
-by the app, which it checks by loading the dashboard before trusting it.
+`npm test` runs a `setup` project first. It logs in once, saves the session to
+`playwright/.auth/user.json` (gitignored), and every later run reuses it — no
+login, no 2FA, no device approval.
 
-The first run after that — and any re-login — may ask you to approve the device
-by clicking a link in an email, and waits up to 120s for it. Delete
-`playwright/.auth/` to force a fresh login.
+It logs in again only when the saved session is missing, past
+`SESSION_TIMEOUT_HOURS`, or no longer accepted by the app. That last check is a
+real one: the setup loads the dashboard with the saved session and waits to see
+whether the app bounces it to sign-in, because the saved cookie expiry alone
+cannot see a server-side logout, a password change, or a de-trusted device.
 
-`npm run test:login` runs `login.spec.ts` in the separate `auth-flow` project. It
-tests the login flow itself, so it always logs in for real, never reuses the saved
-session, and does not run the setup first. It is not included in `npm test`.
+A re-login — including the very first run — may ask you to approve the device by
+clicking a link in an email, and waits up to 120s for it. Delete
+`playwright/.auth/` to force one.
+
+| Project     | Runs                           | Session                          |
+| ----------- | ------------------------------ | -------------------------------- |
+| `setup`     | `auth.setup.ts`                | logs in, or reuses the saved one |
+| `chromium`  | everything but `login.spec.ts` | the saved session                |
+| `auth-flow` | `login.spec.ts` only           | always a real login              |
+
+`login.spec.ts` tests the login flow itself, so it runs in `auth-flow`: it never
+reuses the saved session and never triggers the setup. That also means **it is
+not part of `npm test`** — run it with `npm run test:login`.
 
 ## Layout
 
