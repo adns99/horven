@@ -127,3 +127,25 @@ npm run format:check  # verify only
 
 - Playwright .env files documentation (https://playwright.dev/docs/test-parameterize#env-files)
 - Playwright CLI (https://playwright.dev/docs/getting-started-cli)
+
+## CI/CD Proposed Solution
+
+The main obstacle is authentication: it requires a device approval, which is a
+manual process — an email arrives and someone has to click the link to authorize
+the device.
+
+Because the tests drive an automated browser, every session looks like a new
+device to the app, and that adds complexity to any CI/CD implementation.
+
+To support CI/CD without manual approval, we need three pieces:
+
+1. **Session reuse** — store the session so all tests use the saved session
+   token or cookie instead of authenticating for each spec or test. _(Implemented)_
+2. **Email automation** — enable `gmail-getter` to read the approval email and
+   authorize the device automatically by following the link.
+3. **GitHub Actions workflow** — add the support to the workflow `.yml` file:
+   1. Add the environment variables and secrets needed for a dedicated test account.
+   2. Add a job that authenticates and stores the session token, reusing the
+      existing `auth.setup.ts` from this repo.
+   3. Run the tests and verify the specs use the stored session. _(Verified in
+      PR #5, branch `ci/dispatched-authenticated-runs`.)_
